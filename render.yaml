@@ -1,0 +1,58 @@
+# Render Blueprint: one web service (the Dockerfile: API + screens) and one PostgreSQL database.
+# Render dashboard -> New -> Blueprint -> pick this repository. Then fill in the values marked sync: false.
+# Full steps, and how to get each free key, are in DEPLOY.md.
+services:
+  - type: web
+    name: grampool
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free                 # free sleeps after 15 idle minutes (about 1 minute to wake); use a paid plan for a pilot
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase: { name: grampool-db, property: connectionString }
+      - key: SECRET_KEY
+        generateValue: true
+      - key: PUBLIC_URL
+        sync: false            # e.g. https://grampool.onrender.com (payment links, outside services' contact line)
+      - key: GRAMPOOL_ADMIN_PHONES
+        sync: false            # your 10-digit number(s), comma-separated: only these can sign in as admin
+      - key: GRAMPOOL_DEV_OTP
+        value: "1"             # demo: show sign-in codes on screen until SMS is set up; set 0 for real users
+      - key: GRAMPOOL_DEMO_TOOLS
+        value: "1"             # demo: admin can add sample houses; set 0 for real users
+      - key: GEO_CONTACT_EMAIL
+        sync: false            # OpenStreetMap, OSRM and Open Food Facts ask for a contact address in each request
+      # ---- free outside services (no keys needed; admin -> Integrations -> "Test all" after deploying)
+      - key: GRAMPOOL_EXTERNAL_APIS
+        value: "1"             # weather, road routes, PIN codes, IFSC, barcodes, translation
+      - key: MYMEMORY_EMAIL
+        sync: false            # optional: raises the free translation limit from 5,000 to 50,000 characters a day
+      # ---- optional keys (each one switches on one more feature)
+      - key: SARVAM_API_KEY
+        sync: false            # speak instead of typing, read-aloud and translation in Kannada, Hindi and English
+      - key: SMS_PROVIDER
+        value: console         # twilio once the account (and DLT templates for India) is ready
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_FROM
+        sync: false
+      - key: TWILIO_CALL_MODE
+        value: say             # calls read the message aloud in the person's language; "missed" only rings
+      - key: GEMINI_API_KEY
+        sync: false            # optional: helps the recovery agent read problem reports
+      - key: TURNSTILE_SITE_KEY
+        sync: false            # optional: Cloudflare bot check before sign-in codes (both keys or neither)
+      - key: TURNSTILE_SECRET_KEY
+        sync: false
+      - key: GOOGLE_MAPS_API_KEY
+        sync: false            # optional: Google maps instead of OpenStreetMap; restrict it to your site's address
+      - key: SENTRY_DSN
+        sync: false            # optional: error reports (sentry.io free plan)
+databases:
+  - name: grampool-db
+    plan: free                 # free databases expire after 30 days; choose a paid plan for a pilot
+    databaseName: grampool
+    user: grampool

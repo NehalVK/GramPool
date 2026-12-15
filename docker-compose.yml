@@ -1,0 +1,33 @@
+# The whole site and PostgreSQL on one machine, production-like:  docker compose up --build  ->  http://localhost:8000
+# Sign-in codes are shown on screen (GRAMPOOL_DEV_OTP=1) because no SMS provider is set here. Admin: 9000000001.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: grampool
+      POSTGRES_PASSWORD: grampool
+      POSTGRES_DB: grampool
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U grampool"]
+      interval: 3s
+      retries: 20
+  web:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://grampool:grampool@db:5432/grampool
+      SECRET_KEY: local-compose-only-change-me
+      PUBLIC_URL: http://localhost:8000
+      GRAMPOOL_ADMIN_PHONES: "9000000001"
+      GRAMPOOL_HUB_PHONES: "9000000002"
+      GRAMPOOL_DEV_OTP: "1"
+      GRAMPOOL_DEMO_TOOLS: "1"
+      SESSION_COOKIE_SECURE: "0"     # plain http on this computer; hosting with HTTPS keeps the secure default
+    env_file:
+      - path: ./backend/.env
+        required: false
+    ports: ["8000:8000"]
+    depends_on:
+      db: { condition: service_healthy }
+volumes:
+  pgdata:

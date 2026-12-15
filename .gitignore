@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.pytest_cache/
+.hypothesis/
+node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+e2e-shots/
+.DS_Store

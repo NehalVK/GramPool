@@ -1,0 +1,60 @@
+[project]
+name = "grampool-backend"
+version = "4.0.0"
+requires-python = ">=3.11"
+# What the API needs. Hosts that read pyproject.toml (Vercel does, before any requirements.txt) install from here, at
+# the exact versions in uv.lock. The same ranges are in requirements.txt for pip, the exact versions in requirements.lock.
+dependencies = [
+    "fastapi>=0.115,<1.0",
+    "uvicorn[standard]>=0.30",
+    "pydantic>=2.7,<3",
+    "sqlalchemy>=2.0.30,<2.1",
+    "httpx>=0.27,<1.0",
+    "python-dotenv>=1.0",
+    "python-multipart>=0.0.18",
+    "psycopg[binary]>=3.2",
+    "sentry-sdk>=2.0",
+]
+
+[tool.uv]
+# uv.lock stays inside the versions the tests passed with (requirements.lock): refresh both together, then run the tests.
+constraint-dependencies = [
+    "annotated-doc==0.0.7",
+    "annotated-types==0.8.0",
+    "anyio==4.16.0",
+    "certifi==2026.11.20",
+    "click==8.5.1",
+    "fastapi==0.168.0",
+    "greenlet==3.5.6",
+    "h11==0.16.0",
+    "httpcore==1.0.9",
+    "httptools==0.9.0",
+    "httpx==0.29.0",
+    "idna==3.22",
+    "opentelemetry-api==1.46.1",
+    "psycopg==3.3.10",
+    "psycopg-binary==3.3.10",
+    "pydantic==2.14.4",
+    "pydantic_core==2.50.5",
+    "python-dotenv==1.2.4",
+    "python-multipart==0.0.34",
+    "PyYAML==6.0.4",
+    "sentry-sdk==3.1.0",
+    "SQLAlchemy==2.0.59",
+    "starlette==1.10.0",
+    "typing-inspection==0.4.5",
+    "typing_extensions==4.16.0",
+    "urllib3==2.8.0",
+    "uvicorn==0.56.0",
+    "uvloop==0.24.0 ; sys_platform != 'win32' and platform_python_implementation == 'CPython'",
+    "watchfiles==1.3.0",
+    "websockets==17.4",
+]
+
+[tool.vercel]
+entrypoint = "app.main:app"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]

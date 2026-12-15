@@ -1,0 +1,62 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: grampool, POSTGRES_PASSWORD: grampool, POSTGRES_DB: grampool_test }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.lock -r requirements-dev.txt pip-audit
+      - name: known vulnerabilities in the pinned packages
+        run: pip-audit -r requirements.lock
+      - name: tests on SQLite
+        run: pytest -q
+      - name: the same tests on PostgreSQL
+        run: pytest -q
+        env: { TEST_DATABASE_URL: "postgresql://grampool:grampool@localhost:5432/grampool_test" }
+      - run: python ../tools/verify_numbers.py --readme ../README.md
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run typecheck
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with: { name: dist, path: frontend/dist }
+  e2e:
+    # every interface in a real browser against the built site
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - uses: actions/download-artifact@v4
+        with: { name: dist, path: frontend/dist }
+      - run: pip install -r backend/requirements-dev.txt && python -m playwright install --with-deps chromium
+      - name: start the site (outside services answered by tools/fake_outside_services.py), then walk through it
+        run: |
+          (python tools/fake_outside_services.py 8799 > $RUNNER_TEMP/fake.log 2>&1 &)
+          F=http://127.0.0.1:8799
+          (cd backend && GRAMPOOL_WORKER_SECONDS=2 DATABASE_URL=sqlite:///$RUNNER_TEMP/e2e.db \
+             NOMINATIM_URL=$F OPEN_METEO_URL=$F OSRM_URL=$F PINCODE_API_URL=$F IFSC_API_URL=$F OPEN_FOOD_FACTS_URL=$F MYMEMORY_URL=$F \
+             GRAMPOOL_RATE_LIMIT_PER_MIN=100000 GRAMPOOL_AUTH_LIMIT_PER_MIN=1000 GRAMPOOL_OTP_PER_IP_15MIN=1000 \
+             python -m uvicorn app.main:app --host 127.0.0.1 --port 8780 > $RUNNER_TEMP/server.log 2>&1 &)
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8780/api/health > /dev/null && break; sleep 1; done
+          E2E_BASE_URL=http://127.0.0.1:8780 E2E_DB_URL=sqlite:///$RUNNER_TEMP/e2e.db E2E_FAKE_SERVICES=1 python tools/e2e_walkthrough.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: e2e-screens, path: e2e-shots }
